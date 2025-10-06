@@ -1,0 +1,198 @@
+package javaprj5;
+import java.util.*; 
+public class RetailPOS {
+static class TaxCategory { private String name; private double taxRate;
+
+public TaxCategory(String name, double taxRate) { this.name = name;
+this.taxRate = taxRate;
+}
+
+public String getName() { return name; } public double getTaxRate() { return taxRate; }
+
+@Override
+public String toString() {
+return name + " (" + (taxRate * 100) + "%)";
+}
+}
+
+static class Product { private String productId; private String name; private double price; private int stock;
+private TaxCategory taxCategory;
+
+public Product(String productId, String name, double price, TaxCategory taxCategory) { this.productId = productId;
+this.name = name; this.price = price;
+this.taxCategory = taxCategory; this.stock = 0;
+}
+
+public String getProductId() { return productId; } public String getName() { return name; }
+public double getPrice() { return price; } public int getStock() { return stock; }
+public TaxCategory getTaxCategory() { return taxCategory; }
+public void increaseStock(int qty) { stock += qty; }
+ 
+public void decreaseStock(int qty) { stock -= qty; }
+@Override
+public String toString() {
+return productId + " - " + name + " | Price: " + price + " | Stock: " + stock + " | Tax: " + taxCategory;
+}
+}
+static class Supplier { private String supplierId; private String name;
+
+public Supplier(String supplierId, String name) { this.supplierId = supplierId;
+this.name = name;
+}
+
+public String getSupplierId() { return supplierId; } public String getName() { return name; }
+
+@Override
+public String toString() {
+return supplierId + " - " + name;
+}
+}
+static class PurchaseOrderItem { private Product product; private int quantity;
+private double cost;
+
+public PurchaseOrderItem(Product product, int quantity, double cost) { this.product = product;
+this.quantity = quantity; this.cost = cost;
+}
+
+public Product getProduct() { return product; } public int getQuantity() { return quantity; } public double getCost() { return cost; }
+}
+static class PurchaseOrder { private String orderId; private Supplier supplier;
+private List<PurchaseOrderItem> items = new ArrayList<>();
+
+public PurchaseOrder(String orderId, Supplier supplier) { this.orderId = orderId;
+this.supplier = supplier;
+ 
+}
+public void addItem(PurchaseOrderItem item) { items.add(item); } public List<PurchaseOrderItem> getItems() { return items; }
+public double getTotalAmount() { double sum = 0;
+for (PurchaseOrderItem i : items) {
+sum += (i.getCost() * i.getQuantity()) * (1 + i.getProduct().getTaxCategory().getTaxRate());
+}
+return sum;
+}
+
+public void receive() {
+for (PurchaseOrderItem i : items) { i.getProduct().increaseStock(i.getQuantity());
+}
+}
+
+@Override
+public String toString() {
+StringBuilder sb = new StringBuilder("Purchase Order " + orderId + " from " + supplier.getName() + "\n");
+for (PurchaseOrderItem i : items) { sb.append(i.getProduct().getName())
+.append(" | Qty: ").append(i.getQuantity())
+.append(" | Cost: ").append(i.getCost())
+.append(" | Tax: ").append(i.getProduct().getTaxCategory().getTaxRate() * 100).append("%\n");
+}
+sb.append("Total: ").append(getTotalAmount()).append("\n"); return sb.toString();
+}
+}
+
+static class SaleItem { private Product product; private int quantity;
+
+public SaleItem(Product product, int quantity) { this.product = product;
+this.quantity = quantity;
+}
+
+public Product getProduct() { return product; } public int getQuantity() { return quantity; } public double getTotal() {
+double base = product.getPrice() * quantity;
+ 
+return base + (base * product.getTaxCategory().getTaxRate());
+}
+}
+static class Sale { private String saleId;
+private List<SaleItem> items = new ArrayList<>();
+public Sale(String saleId) { this.saleId = saleId; }
+public void addItem(SaleItem item) { items.add(item); } public List<SaleItem> getItems() { return items; }
+
+public double getTotal() {
+return items.stream().mapToDouble(SaleItem::getTotal).sum();
+}
+
+public void process() {
+for (SaleItem item : items) { item.getProduct().decreaseStock(item.getQuantity());
+}
+}
+
+@Override
+public String toString() {
+StringBuilder sb = new StringBuilder("Sale Bill " + saleId + "\n"); for (SaleItem i : items) {
+sb.append(i.getProduct().getName())
+.append(" | Qty: ").append(i.getQuantity())
+.append(" | Price: ").append(i.getProduct().getPrice())
+.append(" | Tax: ").append(i.getProduct().getTaxCategory().getTaxRate() * 100).append("%\n");
+}
+sb.append("Total: ").append(getTotal()).append("\n"); return sb.toString();
+}
+}
+
+private Map<String, Product> products = new HashMap<>(); private Map<String, Supplier> suppliers = new HashMap<>(); private int purchaseCounter = 1;
+private int saleCounter = 1;
+private Scanner scanner = new Scanner(System.in); public static void main(String[] args) {
+new RetailPOS().run();
+}
+ 
+private void run() { while (true) {
+System.out.println("\n=== Retail POS System ==="); System.out.println("1. Add Product"); System.out.println("2. Add Supplier"); System.out.println("3. Create Purchase Order & Receive"); System.out.println("4. Make Sale");
+System.out.println("5. Display Inventory"); System.out.println("6. Exit"); System.out.print("Choose: ");
+String choice = scanner.nextLine();
+
+switch (choice) {
+case "1": addProduct(); break; case "2": addSupplier(); break;
+case "3": createPurchaseOrder(); break; case "4": makeSale(); break;
+case "5": displayInventory(); break;
+case "6": System.out.println("Goodbye!"); return; default: System.out.println("Invalid choice.");
+}
+}
+}
+
+private void addProduct() { System.out.print("Product ID: "); String pid = scanner.nextLine();
+if (products.containsKey(pid)) { System.out.println("Product exists!"); return; } System.out.print("Name: ");
+String name = scanner.nextLine(); System.out.print("Price: ");
+double price = Double.parseDouble(scanner.nextLine()); System.out.print("Tax Rate (0.18 for 18%): ");
+double rate = Double.parseDouble(scanner.nextLine()); TaxCategory tax = new TaxCategory("General", rate); Product p = new Product(pid, name, price, tax); products.put(pid, p);
+System.out.println("Product added.");
+}
+
+private void addSupplier() { System.out.print("Supplier ID: "); String sid = scanner.nextLine();
+if (suppliers.containsKey(sid)) { System.out.println("Supplier exists!"); return; } System.out.print("Name: ");
+String name = scanner.nextLine(); suppliers.put(sid, new Supplier(sid, name)); System.out.println("Supplier added.");
+ 
+}
+private void createPurchaseOrder() { System.out.print("Supplier ID: "); String sid = scanner.nextLine(); Supplier sup = suppliers.get(sid);
+if (sup == null) { System.out.println("Supplier not found."); return; } String oid = "PO" + (purchaseCounter++);
+PurchaseOrder po = new PurchaseOrder(oid, sup);
+
+while (true) {
+System.out.print("Product ID (or 'done'): "); String pid = scanner.nextLine();
+if (pid.equalsIgnoreCase("done")) break; Product p = products.get(pid);
+if (p == null) { System.out.println("Not found."); continue; } System.out.print("Quantity: ");
+int qty = Integer.parseInt(scanner.nextLine()); System.out.print("Cost per unit: ");
+double cost = Double.parseDouble(scanner.nextLine()); po.addItem(new PurchaseOrderItem(p, qty, cost));
+}
+
+po.receive();
+System.out.println(po);
+}
+
+private void makeSale() {
+String sid = "S" + (saleCounter++); Sale sale = new Sale(sid);
+
+while (true) {
+System.out.print("Product ID (or 'done'): "); String pid = scanner.nextLine();
+if (pid.equalsIgnoreCase("done")) break; Product p = products.get(pid);
+if (p == null) { System.out.println("Not found."); continue; } System.out.print("Quantity: ");
+int qty = Integer.parseInt(scanner.nextLine());
+if (qty > p.getStock()) { System.out.println("Insufficient stock!"); continue; } sale.addItem(new SaleItem(p, qty));
+}
+
+sale.process();
+System.out.println(sale);
+}
+private void displayInventory() {
+ 
+System.out.println("--- Inventory ---"); for (Product p : products.values()) {
+System.out.println(p);
+}
+}
+}
